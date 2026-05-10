@@ -1,0 +1,10 @@
+dist/
+desktop-launcher/build/
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/app/src/main/assets/www/
+*.log
+Thumbs.db
+.DS_Store
+

@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rubik Cube Simulator | Mustakun A.M.G</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-a: #05070d;
+      --bg-b: #121826;
+      --panel: rgba(10, 12, 19, 0.9);
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --text: #f3f6ff;
+      --muted: #9aa5be;
+      --orange: #ff9b63;
+      --blue-a: #25b8ff;
+      --blue-b: #7372ff;
+      --pink-a: #ff73b8;
+      --pink-b: #ff5b7e;
+      --green-a: #2fdd9b;
+      --green-b: #1ebf73;
+      --shadow: 0 24px 55px rgba(0, 0, 0, 0.4);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 14%, rgba(37, 184, 255, 0.13), transparent 24%),
+        radial-gradient(circle at 82% 12%, rgba(255, 155, 99, 0.09), transparent 22%),
+        linear-gradient(150deg, var(--bg-b), var(--bg-a) 62%);
+      color: var(--text);
+      font-family: "Tajawal", sans-serif;
+    }
+
+    body.english { font-family: "Rajdhani", "Segoe UI", sans-serif; }
+
+    #app,
+    #scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #scene {
+      position: absolute;
+      inset: 0;
+    }
+
+    .identity {
+      position: fixed;
+      inset-inline-end: 22px;
+      inset-block-start: 18px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .identity__name {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(7, 11, 20, 0.68);
+      box-shadow: var(--shadow);
+      font-family: "Rajdhani", sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .identity__logo {
+      width: min(120px, 22vw);
+      max-height: 120px;
+      object-fit: contain;
+      border-radius: 20px;
+      filter: drop-shadow(0 10px 25px rgba(0, 0, 0, 0.45));
+    }
+
+    .panel {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      right: auto;
+      bottom: auto;
+      inset-inline-start: 20px;
+      inset-block-start: 20px;
+      z-index: 20;
+      width: min(270px, calc(100vw - 40px));
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      padding: 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      transform-origin: top left;
+    }
+
+    .panel-toggle,
+    .mobile-panel-backdrop {
+      display: none;
+    }
+
+    .panel-toggle {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 45;
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: var(--text);
+      background: rgba(8, 14, 24, 0.88);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.28);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .mobile-panel-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 19;
+      background: rgba(0, 0, 0, 0.34);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .lang-switch button,
+    .control-button,
+    .action-button,
+    .axis-button,
+    .mini-button {
+      border: 0;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      font: inherit;
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .lang-switch button {
+      min-width: 56px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .lang-switch button.active {
+      background: linear-gradient(135deg, var(--blue-a), var(--blue-b));
+      color: #08121f;
+    }
+
+    .lang-switch button:hover,
+    .control-button:hover,
+    .action-button:hover,
+    .axis-button:hover,
+    .mini-button:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .title-kicker {
+      margin: 0 0 6px;
+      color: rgba(255, 255, 255, 0.6);
+      font-family: "Rajdhani", sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .title {
+      margin: 0;
+      color: var(--orange);
+      font-family: "Rajdhani", sans-serif;
+      font-size: clamp(1.55rem, 1.9vw, 2rem);
+      font-weight: 700;
+      line-height: 1.04;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.42;
+    }
+
+    .section {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      color: rgba(255, 255, 255, 0.56);
+      font-family: "Rajdhani", sans-serif;
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    label,
+    .axis-label,
+    .axis-note {
+      display: block;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .axis-note {
+      margin: 0 0 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: rgba(37, 184, 255, 0.7);
+      box-shadow: 0 0 0 3px rgba(37, 184, 255, 0.14);
+    }
+
+    .control-button,
+    .action-button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+    }
+
+    .control-button.accent {
+      margin-top: 12px;
+      background: linear-gradient(135deg, #8473ff, #5e73ff);
+    }
+
+    .axis-row,
+    .button-row,
+    .action-row,
+    .small-row {
+      display: grid;
+      gap: 8px;
+    }
+
+    .axis-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 10px 0 8px;
+    }
+
+    .axis-button {
+      min-height: 42px;
+      border-radius: 12px;
+      font-family: "Rajdhani", sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .axis-button.active {
+      background: linear-gradient(135deg, var(--blue-a), var(--blue-b));
+      color: #04111e;
+      box-shadow: 0 12px 24px rgba(37, 184, 255, 0.28);
+    }
+
+    .layer-value {
+      margin: 0 0 10px;
+      color: #60d7ff;
+      text-align: center;
+      font-family: "Rajdhani", sans-serif;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .layer-slider {
+      width: 100%;
+      margin: 0 0 10px;
+      accent-color: #8a7cff;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .button-row,
+    .small-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-bottom: 10px;
+    }
+
+    .rose { background: linear-gradient(135deg, var(--pink-a), var(--pink-b)); }
+
+    .success {
+      background: linear-gradient(135deg, var(--green-a), var(--green-b));
+      color: #05150d;
+    }
+
+    .mini-button {
+      padding: 9px 10px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .hint,
+    .status,
+    .legend-item {
+      margin-top: 10px;
+      padding: 9px 10px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      line-height: 1.55;
+    }
+
+    .hint,
+    .legend-item {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .status {
+      font-size: 0.86rem;
+    }
+
+    .status {
+      color: #f4fbff;
+      font-weight: 700;
+    }
+
+    @media (max-height: 820px) {
+      .panel {
+        zoom: 0.72;
+        width: min(310px, calc((100vw - 16px) / 0.72));
+        max-height: calc((100vh - 10px) / 0.72);
+        padding: 9px;
+        border-radius: 18px;
+      }
+
+      .lang-switch {
+        margin-bottom: 8px;
+        padding: 4px;
+      }
+
+      .lang-switch button {
+        min-width: 44px;
+        padding: 7px 10px;
+        font-size: 0.84rem;
+      }
+
+      .title-kicker {
+        font-size: 0.64rem;
+        margin-bottom: 4px;
+      }
+
+      .title {
+        font-size: 1rem;
+      }
+
+      .section {
+        margin-top: 8px;
+        padding-top: 8px;
+      }
+
+      .section-title {
+        margin-bottom: 8px;
+        font-size: 0.68rem;
+      }
+
+      label,
+      .axis-label,
+      .axis-note,
+      .status {
+        font-size: 0.68rem;
+      }
+
+      .axis-note {
+        margin-bottom: 8px;
+        line-height: 1.3;
+      }
+
+      input {
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+      }
+
+      .control-button,
+      .action-button,
+      .mini-button,
+      .axis-button {
+        padding: 7px 8px;
+        border-radius: 10px;
+        font-size: 0.66rem;
+      }
+
+      .axis-row,
+      .button-row,
+      .action-row,
+      .small-row {
+        gap: 6px;
+      }
+
+      .axis-button {
+        min-height: 28px;
+      }
+
+      .layer-value {
+        margin-bottom: 6px;
+        font-size: 0.78rem;
+      }
+
+      .layer-slider {
+        margin-bottom: 8px;
+      }
+
+      .identity__name {
+        font-size: 0.78rem;
+        padding: 8px 10px;
+      }
+
+      .identity__logo {
+        display: block;
+        width: min(74px, 14vw);
+        max-height: 74px;
+      }
+
+      .legend {
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .legend-item {
+        font-size: 0.58rem;
+        padding: 6px 7px;
+      }
+
+      .swatch {
+        width: 10px;
+        height: 10px;
+      }
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 0;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex: none;
+    }
+
+    @media (max-width: 860px) {
+      body.mobile-ui .panel-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      body.mobile-ui .panel {
+        z-index: 40;
+      }
+
+      body.mobile-ui:not(.panel-open) .panel {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(calc(-115%));
+      }
+
+      body.mobile-ui.panel-open .mobile-panel-backdrop {
+        display: block;
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .panel {
+        zoom: 0.78;
+        top: 8px !important;
+        left: 8px !important;
+        right: auto !important;
+        bottom: auto !important;
+        inset-inline-start: 8px;
+        inset-inline-end: auto;
+        inset-block-start: 8px;
+        inset-block-end: auto;
+        width: min(295px, calc((100vw - 16px) / 0.78));
+        max-height: calc((100vh - 16px) / 0.78);
+        padding: 10px;
+        border-radius: 18px;
+      }
+
+      .title-kicker {
+        font-size: 0.66rem;
+      }
+
+      .title {
+        font-size: 1.15rem;
+      }
+
+      .subtitle,
+      .hint,
+      .legend-item,
+      .status,
+      label,
+      .axis-label,
+      .axis-note {
+        font-size: 0.68rem;
+      }
+
+      .section-title {
+        font-size: 0.72rem;
+      }
+
+      .control-button,
+      .action-button,
+      .mini-button,
+      .axis-button {
+        font-size: 0.72rem;
+        padding: 8px 9px;
+      }
+
+      .axis-button {
+        min-height: 32px;
+      }
+
+      .layer-value {
+        font-size: 0.82rem;
+      }
+
+      .legend {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .section {
+        margin-top: 10px;
+        padding-top: 10px;
+      }
+
+      .identity {
+        inset-inline-end: 8px;
+        inset-block-start: 8px;
+      }
+
+      .identity__name {
+        font-size: 0.68rem;
+        padding: 6px 8px;
+      }
+
+      .identity__logo {
+        display: block;
+        width: min(46px, 11vw);
+        max-height: 46px;
+      }
+    }
+
+    @media (max-height: 820px) {
+      body.mobile-ui .panel-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        top: 10px;
+        left: 10px;
+        padding: 8px 12px;
+        font-size: 0.78rem;
+      }
+
+      body.mobile-ui .panel {
+        z-index: 40;
+      }
+
+      body.mobile-ui:not(.panel-open) .panel {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(calc(-115%));
+      }
+
+      body.mobile-ui.panel-open .mobile-panel-backdrop {
+        display: block;
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="scene"></div>
+    <button id="panelToggleButton" class="panel-toggle" type="button">التحكم</button>
+    <div id="mobilePanelBackdrop" class="mobile-panel-backdrop"></div>
+
+    <div class="identity">
+      <div class="identity__name">Mustakun A.M.G</div>
+      <img class="identity__logo" src="./logo.gif" alt="Animated logo">
+    </div>
+
+    <aside class="panel">
+      <div class="lang-switch">
+        <button id="langAr" class="active" type="button">AR</button>
+        <button id="langEn" type="button">EN</button>
+      </div>
+
+      <p class="title-kicker">Rubik's Cube</p>
+      <h1 class="title" id="title">مكعب روبيك</h1>
+      <p class="subtitle panel-optional" id="subtitle">واجهة تحكم أوضح بالمحاور والطبقات حتى تتمكن من تدوير المكعب وحلّه بسهولة.</p>
+
+      <div class="section">
+        <div class="section-title" id="sizeSectionTitle">Cube Size</div>
+        <label for="sizeInput" id="sizeLabel">الحجم (N)</label>
+        <input id="sizeInput" type="number" min="2" max="20" value="3">
+        <button id="buildButton" class="control-button accent" type="button">تطبيق الحجم</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title" id="rotateSectionTitle">Layer Rotation</div>
+        <div class="axis-label" id="axisLabel">المحور</div>
+        <div class="axis-row">
+          <button class="axis-button active" data-axis="x" type="button">X</button>
+          <button class="axis-button" data-axis="y" type="button">Y</button>
+          <button class="axis-button" data-axis="z" type="button">Z</button>
+        </div>
+        <p class="axis-note" id="axisHint">X من اليسار إلى اليمين، Y من الأسفل إلى الأعلى، Z من الخلف إلى الأمام.</p>
+        <div class="layer-value" id="layerValue">الطبقة: 1</div>
+        <input id="layerSlider" class="layer-slider" type="range" min="1" max="3" value="1">
+        <div class="button-row">
+          <button id="cwButton" class="control-button" type="button">CW</button>
+          <button id="ccwButton" class="control-button" type="button">CCW</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" id="actionsTitle">Actions</div>
+        <div class="action-row">
+          <button id="shuffleButton" class="action-button rose" type="button">خلط</button>
+          <button id="solveButton" class="action-button success" type="button">حل</button>
+        </div>
+        <button id="resetCubeButton" class="control-button" type="button">إعادة ضبط المكعب</button>
+        <div class="small-row">
+          <button id="resetViewButton" class="mini-button" type="button">إعادة الكاميرا</button>
+          <button id="clearHistoryButton" class="mini-button" type="button">مسح السجل</button>
+        </div>
+      </div>
+
+      <div class="section section--legend panel-optional">
+        <div class="section-title" id="legendTitle">Color Legend</div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="hint panel-optional" id="hint">اسحب لتدوير الكاميرا، واستخدم عجلة الفأرة للتقريب. يمكنك أيضًا النقر على أي وجه خارجي لتحريك الطبقة الأولى مباشرة.</div>
+      <div class="status" id="status">المكعب 3×3×3 جاهز.</div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'https://unpkg.com/three@0.164.1/examples/jsm/controls/OrbitControls.js?module';
+
+    const FACE_COLORS = {
+      U: 0xffffff,
+      D: 0xffd500,
+      R: 0xc81d25,
+      L: 0xff7a00,
+      F: 0x00a86b,
+      B: 0x1e5dff
+    };
+
+    const FACE_SIGNS = {
+      U: 1,
+      D: -1,
+      R: -1,
+      L: 1,
+      F: -1,
+      B: 1
+    };
+
+    const FACE_OPTIONS = ['U', 'D', 'R', 'L', 'F', 'B'];
+    const AXES = ['x', 'y', 'z'];
+
+    const translations = {
+      ar: {
+        title: 'مكعب روبيك',
+        subtitle: 'واجهة تحكم أوضح بالمحاور والطبقات حتى تتمكن من تدوير المكعب وحلّه بسهولة.',
+        sizeSectionTitle: 'إعداد الحجم',
+        rotateSectionTitle: 'تدوير الطبقات',
+        actionsTitle: 'الإجراءات',
+        legendTitle: 'دليل الألوان',
+        sizeLabel: 'الحجم (N)',
+        axisLabel: 'المحور',
+        axisHint: 'X من اليسار إلى اليمين، Y من الأسفل إلى الأعلى، Z من الخلف إلى الأمام.',
+        buildButton: 'تطبيق الحجم',
+        cwButton: 'CW',
+        ccwButton: 'CCW',
+        shuffleButton: 'خلط',
+        solveButton: 'حل',
+        resetCubeButton: 'إعادة ضبط المكعب',
+        resetViewButton: 'إعادة الكاميرا',
+        clearHistoryButton: 'مسح السجل',
+        openControls: 'إظهار التحكم',
+        closeControls: 'إخفاء التحكم',
+        hint: 'اسحب لتدوير الكاميرا، واستخدم عجلة الفأرة للتقريب. يمكنك أيضًا النقر على أي وجه خارجي لتحريك الطبقة الأولى مباشرة. زر Solve يعكس الحركات المحفوظة.',
+        layerValue: (layer) => `الطبقة: ${layer}`,
+        legend: {
+          U: 'أعلى / أبيض',
+          D: 'أسفل / أصفر',
+          R: 'يمين / أحمر',
+          L: 'يسار / برتقالي',
+          F: 'أمام / أخضر',
+          B: 'خلف / أزرق'
+        },
+        statusReady: (size) => `المكعب ${size}×${size}×${size} جاهز.`,
+        statusBusy: 'هناك حركة قيد التنفيذ الآن.',
+        statusNoMoves: 'لا توجد حركات محفوظة ليقوم Solve بعكسها.',
+        statusSolving: (count) => `جارٍ تنفيذ الحل البصري عبر ${count} حركة.`,
+        statusSolved: 'عاد المكعب إلى حالته المحلولة.',
+        statusRotatedAxis: (axis, layer, direction) => `تم تدوير المحور ${axis} للطبقة ${layer} باتجاه ${direction}.`,
+        statusHistoryCleared: 'تم مسح سجل الحركات.',
+        statusShuffle: (count) => `جارٍ خلط المكعب عبر ${count} حركة.`,
+        directionCw: 'CW',
+        directionCcw: 'CCW',
+        waitForSolve: 'انتظر حتى ينتهي تنفيذ الحل الحالي.'
+      },
+      en: {
+        title: "Rubik's Cube",
+        subtitle: 'A clearer axis-and-layer control panel so you can rotate the cube and solve it more comfortably.',
+        sizeSectionTitle: 'Cube Size',
+        rotateSectionTitle: 'Layer Rotation',
+        actionsTitle: 'Actions',
+        legendTitle: 'Color Legend',
+        sizeLabel: 'Size (N)',
+        axisLabel: 'Axis',
+        axisHint: 'X runs left to right, Y runs bottom to top, and Z runs back to front.',
+        buildButton: 'Apply Size',
+        cwButton: 'CW',
+        ccwButton: 'CCW',
+        shuffleButton: 'Scramble',
+        solveButton: 'Solve',
+        resetCubeButton: 'Reset Cube',
+        resetViewButton: 'Reset Camera',
+        clearHistoryButton: 'Clear History',
+        openControls: 'Show Controls',
+        closeControls: 'Hide Controls',
+        hint: 'Drag to orbit the camera and use the wheel to zoom. You can still click any outer face to rotate the first layer directly. Solve replays the stored undo moves.',
+        layerValue: (layer) => `Layer: ${layer}`,
+        legend: {
+          U: 'Top / White',
+          D: 'Bottom / Yellow',
+          R: 'Right / Red',
+          L: 'Left / Orange',
+          F: 'Front / Green',
+          B: 'Back / Blue'
+        },
+        statusReady: (size) => `Cube ${size}×${size}×${size} is ready.`,
+        statusBusy: 'A move is already running right now.',
+        statusNoMoves: 'There are no stored moves for Solve to replay.',
+        statusSolving: (count) => `Running the visual solve across ${count} moves.`,
+        statusSolved: 'The cube returned to its solved state.',
+        statusRotatedAxis: (axis, layer, direction) => `Rotated axis ${axis}, layer ${layer}, ${direction}.`,
+        statusHistoryCleared: 'Move history cleared.',
+        statusShuffle: (count) => `Running a scramble with ${count} moves.`,
+        directionCw: 'CW',
+        directionCcw: 'CCW',
+        waitForSolve: 'Wait for the current solve playback to finish.'
+      }
+    };
+
+    const sceneRoot = document.getElementById('scene');
+    const panelEl = document.querySelector('.panel');
+    const panelToggleButton = document.getElementById('panelToggleButton');
+    const mobilePanelBackdrop = document.getElementById('mobilePanelBackdrop');
+    const titleEl = document.getElementById('title');
+    const subtitleEl = document.getElementById('subtitle');
+    const sizeSectionTitleEl = document.getElementById('sizeSectionTitle');
+    const rotateSectionTitleEl = document.getElementById('rotateSectionTitle');
+    const actionsTitleEl = document.getElementById('actionsTitle');
+    const legendTitleEl = document.getElementById('legendTitle');
+    const sizeLabelEl = document.getElementById('sizeLabel');
+    const axisLabelEl = document.getElementById('axisLabel');
+    const axisHintEl = document.getElementById('axisHint');
+    const layerValueEl = document.getElementById('layerValue');
+    const hintEl = document.getElementById('hint');
+    const statusEl = document.getElementById('status');
+    const legendEl = document.getElementById('legend');
+
+    const sizeInput = document.getElementById('sizeInput');
+    const layerSlider = document.getElementById('layerSlider');
+    const buildButton = document.getElementById('buildButton');
+    const cwButton = document.getElementById('cwButton');
+    const ccwButton = document.getElementById('ccwButton');
+    const shuffleButton = document.getElementById('shuffleButton');
+    const solveButton = document.getElementById('solveButton');
+    const resetCubeButton = document.getElementById('resetCubeButton');
+    const resetViewButton = document.getElementById('resetViewButton');
+    const clearHistoryButton = document.getElementById('clearHistoryButton');
+    const langArButton = document.getElementById('langAr');
+    const langEnButton = document.getElementById('langEn');
+    const axisButtons = [...document.querySelectorAll('.axis-button')];
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    sceneRoot.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 2000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 4;
+    controls.maxDistance = 120;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    scene.add(new THREE.HemisphereLight(0xe7f2ff, 0x112544, 1.1));
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(8, 10, 12);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x8dd6ff, 0.65);
+    rimLight.position.set(-10, 6, -8);
+    scene.add(rimLight);
+
+    const cubeGroup = new THREE.Group();
+    scene.add(cubeGroup);
+
+    const tempRotationGroup = new THREE.Group();
+    cubeGroup.add(tempRotationGroup);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const bodyGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const stickerGeometry = new THREE.PlaneGeometry(0.88, 0.88);
+    const bodyMaterial = new THREE.MeshStandardMaterial({
+      color: 0x111111,
+      metalness: 0.15,
+      roughness: 0.72
+    });
+    const stickerMaterials = Object.fromEntries(
+      Object.entries(FACE_COLORS).map(([face, color]) => [
+        face,
+        new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.08,
+          roughness: 0.55
+        })
+      ])
+    );
+
+    const state = {
+      language: 'ar',
+      size: 3,
+      spacing: 1.06,
+      cubieScale: 0.92,
+      cubies: [],
+      moveHistory: [],
+      undoStack: [],
+      moveQueue: [],
+      solving: false,
+      activeAnimation: null,
+      pointerDown: null,
+      selectedAxis: 'x',
+      mobilePanelOpen: false
+    };
+
+    function currentText() {
+      return translations[state.language];
+    }
+
+    function isMobileUi() {
+      return window.innerWidth <= 860 || window.innerHeight <= 820;
+    }
+
+    function updatePanelToggleText() {
+      panelToggleButton.textContent = state.mobilePanelOpen
+        ? currentText().closeControls
+        : currentText().openControls;
+    }
+
+    function setMobilePanelOpen(open) {
+      state.mobilePanelOpen = Boolean(open);
+      document.body.classList.toggle('panel-open', state.mobilePanelOpen);
+      panelEl.setAttribute('aria-hidden', String(!state.mobilePanelOpen && isMobileUi()));
+      updatePanelToggleText();
+    }
+
+    function syncMobileUiState() {
+      const mobile = isMobileUi();
+      document.body.classList.toggle('mobile-ui', mobile);
+      if (!mobile) {
+        setMobilePanelOpen(true);
+        return;
+      }
+      if (!document.body.classList.contains('mobile-ui-initialized')) {
+        document.body.classList.add('mobile-ui-initialized');
+        setMobilePanelOpen(false);
+        return;
+      }
+      setMobilePanelOpen(state.mobilePanelOpen);
+    }
+
+    function closeMobilePanelAfterAction() {
+      if (isMobileUi()) {
+        setMobilePanelOpen(false);
+      }
+    }
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function clampSize(value) {
+      return THREE.MathUtils.clamp(Math.round(Number(value) || 3), 2, 20);
+    }
+
+    function clampLayer(value) {
+      return THREE.MathUtils.clamp(Math.round(Number(value) || 1), 1, state.size);
+    }
+
+    function axisToFace(axis) {
+      if (axis === 'x') return 'L';
+      if (axis === 'y') return 'D';
+      return 'B';
+    }
+
+    function faceToAxis(face) {
+      if (face === 'L' || face === 'R') return 'x';
+      if (face === 'D' || face === 'U') return 'y';
+      return 'z';
+    }
+
+    function absoluteLayerFromFace(face, layer) {
+      return face === 'R' || face === 'U' || face === 'F'
+        ? state.size - layer + 1
+        : layer;
+    }
+
+    function setSelectedAxis(axis) {
+      state.selectedAxis = AXES.includes(axis) ? axis : 'x';
+      axisButtons.forEach((button) => {
+        button.classList.toggle('active', button.dataset.axis === state.selectedAxis);
+      });
+    }
+
+    function setSelectedLayer(layer) {
+      layerSlider.value = String(clampLayer(layer));
+      updateLayerDisplay();
+    }
+
+    function updateLayerDisplay() {
+      const layer = clampLayer(layerSlider.value);
+      layerSlider.value = String(layer);
+      layerValueEl.textContent = currentText().layerValue(layer);
+    }
+
+    function updateLayerLimit() {
+      const size = clampSize(sizeInput.value);
+      layerSlider.max = String(size);
+      layerSlider.value = String(THREE.MathUtils.clamp(Number(layerSlider.value) || 1, 1, size));
+      updateLayerDisplay();
+    }
+
+    function populateLegend() {
+      legendEl.innerHTML = '';
+      FACE_OPTIONS.forEach((face) => {
+        const item = document.createElement('div');
+        item.className = 'legend-item';
+        item.innerHTML = `<span class="swatch" style="background:${new THREE.Color(FACE_COLORS[face]).getStyle()}"></span><span>${currentText().legend[face]}</span>`;
+        legendEl.appendChild(item);
+      });
+    }
+
+    function applyTranslations() {
+      const text = currentText();
+
+      document.documentElement.lang = state.language;
+      document.documentElement.dir = state.language === 'ar' ? 'rtl' : 'ltr';
+      document.body.classList.toggle('english', state.language === 'en');
+      langArButton.classList.toggle('active', state.language === 'ar');
+      langEnButton.classList.toggle('active', state.language === 'en');
+
+      titleEl.textContent = text.title;
+      subtitleEl.textContent = text.subtitle;
+      sizeSectionTitleEl.textContent = text.sizeSectionTitle;
+      rotateSectionTitleEl.textContent = text.rotateSectionTitle;
+      actionsTitleEl.textContent = text.actionsTitle;
+      legendTitleEl.textContent = text.legendTitle;
+      sizeLabelEl.textContent = text.sizeLabel;
+      axisLabelEl.textContent = text.axisLabel;
+      axisHintEl.textContent = text.axisHint;
+      buildButton.textContent = text.buildButton;
+      cwButton.textContent = text.cwButton;
+      ccwButton.textContent = text.ccwButton;
+      shuffleButton.textContent = text.shuffleButton;
+      solveButton.textContent = text.solveButton;
+      resetCubeButton.textContent = text.resetCubeButton;
+      resetViewButton.textContent = text.resetViewButton;
+      clearHistoryButton.textContent = text.clearHistoryButton;
+      hintEl.textContent = text.hint;
+      updatePanelToggleText();
+
+      updateLayerDisplay();
+      populateLegend();
+
+      if (!state.activeAnimation && state.moveQueue.length === 0 && !state.solving) {
+        setStatus(text.statusReady(state.size));
+      }
+    }
+
+    function positionForIndex(index, size) {
+      const centerOffset = (size - 1) / 2;
+      return (index - centerOffset) * state.spacing;
+    }
+
+    function addSticker(cubie, face) {
+      const sticker = new THREE.Mesh(stickerGeometry, stickerMaterials[face]);
+      const offset = 0.505;
+
+      if (face === 'R') {
+        sticker.position.x = offset;
+        sticker.rotation.y = Math.PI / 2;
+      } else if (face === 'L') {
+        sticker.position.x = -offset;
+        sticker.rotation.y = -Math.PI / 2;
+      } else if (face === 'U') {
+        sticker.position.y = offset;
+        sticker.rotation.x = -Math.PI / 2;
+      } else if (face === 'D') {
+        sticker.position.y = -offset;
+        sticker.rotation.x = Math.PI / 2;
+      } else if (face === 'F') {
+        sticker.position.z = offset;
+      } else if (face === 'B') {
+        sticker.position.z = -offset;
+        sticker.rotation.y = Math.PI;
+      }
+
+      sticker.userData.stickerFace = face;
+      cubie.add(sticker);
+    }
+
+    function buildCubie(ix, iy, iz, size) {
+      const cubie = new THREE.Group();
+      cubie.userData = { ix, iy, iz };
+      cubie.position.set(
+        positionForIndex(ix, size),
+        positionForIndex(iy, size),
+        positionForIndex(iz, size)
+      );
+
+      const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+      body.scale.setScalar(state.cubieScale);
+      cubie.add(body);
+
+      if (ix === size - 1) addSticker(cubie, 'R');
+      if (ix === 0) addSticker(cubie, 'L');
+      if (iy === size - 1) addSticker(cubie, 'U');
+      if (iy === 0) addSticker(cubie, 'D');
+      if (iz === size - 1) addSticker(cubie, 'F');
+      if (iz === 0) addSticker(cubie, 'B');
+
+      return cubie;
+    }
+
+    function clearCube() {
+      state.cubies.forEach((cubie) => cubeGroup.remove(cubie));
+      state.cubies = [];
+      state.moveHistory = [];
+      state.undoStack = [];
+      state.moveQueue = [];
+      state.activeAnimation = null;
+      state.solving = false;
+    }
+
+    function rebuildCube(size) {
+      if (state.activeAnimation) {
+        setStatus(currentText().statusBusy);
+        return;
+      }
+
+      state.size = size;
+      sizeInput.value = String(size);
+      clearCube();
+      updateLayerLimit();
+
+      for (let ix = 0; ix < size; ix += 1) {
+        for (let iy = 0; iy < size; iy += 1) {
+          for (let iz = 0; iz < size; iz += 1) {
+            const isSurface =
+              ix === 0 || ix === size - 1 ||
+              iy === 0 || iy === size - 1 ||
+              iz === 0 || iz === size - 1;
+
+            if (!isSurface) continue;
+
+            const cubie = buildCubie(ix, iy, iz, size);
+            state.cubies.push(cubie);
+            cubeGroup.add(cubie);
+          }
+        }
+      }
+
+      resetCamera();
+      setStatus(currentText().statusReady(size));
+      closeMobilePanelAfterAction();
+    }
+
+    function resetCamera() {
+      const distance = Math.max(7, state.size * 2.25);
+      camera.position.set(distance, distance * 0.82, distance);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    function getMoveAxisAndIndex(face, layer) {
+      const n = state.size;
+
+      if (face === 'U') return { axis: 'y', index: n - layer };
+      if (face === 'D') return { axis: 'y', index: layer - 1 };
+      if (face === 'R') return { axis: 'x', index: n - layer };
+      if (face === 'L') return { axis: 'x', index: layer - 1 };
+      if (face === 'F') return { axis: 'z', index: n - layer };
+      return { axis: 'z', index: layer - 1 };
+    }
+
+    function getQuarterTurn(face, clockwise) {
+      return FACE_SIGNS[face] * (clockwise ? 1 : -1);
+    }
+
+    function rotateIndices(cubie, axis, quarterTurn) {
+      const n = state.size;
+      let { ix, iy, iz } = cubie.userData;
+
+      if (axis === 'x') {
+        [iy, iz] = quarterTurn > 0 ? [n - 1 - iz, iy] : [iz, n - 1 - iy];
+      } else if (axis === 'y') {
+        [ix, iz] = quarterTurn > 0 ? [iz, n - 1 - ix] : [n - 1 - iz, ix];
+      } else {
+        [ix, iy] = quarterTurn > 0 ? [n - 1 - iy, ix] : [iy, n - 1 - ix];
+      }
+
+      cubie.userData.ix = ix;
+      cubie.userData.iy = iy;
+      cubie.userData.iz = iz;
+    }
+
+    function cubieMatchesLayer(cubie, axis, index) {
+      if (axis === 'x') return cubie.userData.ix === index;
+      if (axis === 'y') return cubie.userData.iy === index;
+      return cubie.userData.iz === index;
+    }
+
+    function enqueueMove(face, layer, clockwise, options = {}) {
+      const safeLayer = THREE.MathUtils.clamp(layer, 1, state.size);
+      const axis = options.axis ?? faceToAxis(face);
+      const displayLayer = options.displayLayer ?? absoluteLayerFromFace(face, safeLayer);
+
+      state.moveQueue.push({
+        face,
+        layer: safeLayer,
+        clockwise,
+        record: options.record !== false,
+        duration: options.duration ?? 320,
+        silent: options.silent ?? false,
+        axis,
+        displayLayer
+      });
+
+      processQueue();
+    }
+
+    function enqueueAxisMove(axis, layer, clockwise, options = {}) {
+      enqueueMove(axisToFace(axis), layer, clockwise, {
+        ...options,
+        axis,
+        displayLayer: layer
+      });
+    }
+
+    function processQueue() {
+      if (state.activeAnimation || state.moveQueue.length === 0) return;
+      animateMove(state.moveQueue.shift());
+    }
+
+    function animateMove(move) {
+      const { axis, index } = getMoveAxisAndIndex(move.face, move.layer);
+      const quarterTurn = getQuarterTurn(move.face, move.clockwise);
+      const selected = state.cubies.filter((cubie) => cubieMatchesLayer(cubie, axis, index));
+
+      tempRotationGroup.rotation.set(0, 0, 0);
+      selected.forEach((cubie) => tempRotationGroup.attach(cubie));
+
+      const targetAngle = quarterTurn * (Math.PI / 2);
+      const startedAt = performance.now();
+
+      state.activeAnimation = move;
+
+      function step(now) {
+        const progress = Math.min((now - startedAt) / move.duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        tempRotationGroup.rotation[axis] = targetAngle * eased;
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+          return;
+        }
+
+        tempRotationGroup.rotation[axis] = targetAngle;
+
+        selected.forEach((cubie) => {
+          cubeGroup.attach(cubie);
+          rotateIndices(cubie, axis, quarterTurn);
+          cubie.position.set(
+            positionForIndex(cubie.userData.ix, state.size),
+            positionForIndex(cubie.userData.iy, state.size),
+            positionForIndex(cubie.userData.iz, state.size)
+          );
+          cubie.rotation.setFromQuaternion(cubie.quaternion);
+        });
+
+        tempRotationGroup.rotation.set(0, 0, 0);
+
+        if (move.record) {
+          state.moveHistory.push({
+            face: move.face,
+            layer: move.layer,
+            clockwise: move.clockwise,
+            axis: move.axis,
+            displayLayer: move.displayLayer
+          });
+
+          state.undoStack.push({
+            face: move.face,
+            layer: move.layer,
+            clockwise: !move.clockwise,
+            axis: move.axis,
+            displayLayer: move.displayLayer
+          });
+        }
+
+        if (!move.silent) {
+          setStatus(
+            currentText().statusRotatedAxis(
+              move.axis.toUpperCase(),
+              move.displayLayer,
+              move.clockwise ? currentText().directionCw : currentText().directionCcw
+            )
+          );
+        }
+
+        state.activeAnimation = null;
+
+        if (!state.activeAnimation && state.moveQueue.length === 0 && state.solving) {
+          state.solving = false;
+          setStatus(currentText().statusSolved);
+        }
+
+        processQueue();
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function rotateFromControls(clockwise) {
+      if (state.solving) {
+        setStatus(currentText().waitForSolve);
+        return;
+      }
+
+      enqueueAxisMove(state.selectedAxis, clampLayer(layerSlider.value), clockwise);
+      closeMobilePanelAfterAction();
+    }
+
+    function runSolve() {
+      if (state.activeAnimation || state.moveQueue.length > 0) {
+        setStatus(currentText().statusBusy);
+        return;
+      }
+
+      if (state.undoStack.length === 0) {
+        setStatus(currentText().statusNoMoves);
+        return;
+      }
+
+      const reverseMoves = [...state.undoStack].reverse();
+      state.moveHistory = [];
+      state.undoStack = [];
+      state.solving = true;
+      setStatus(currentText().statusSolving(reverseMoves.length));
+
+      reverseMoves.forEach((move, index) => {
+        enqueueMove(move.face, move.layer, move.clockwise, {
+          record: false,
+          duration: 320,
+          silent: index !== reverseMoves.length - 1,
+          axis: move.axis,
+          displayLayer: move.displayLayer
+        });
+      });
+      closeMobilePanelAfterAction();
+    }
+
+    function quickShuffle() {
+      if (state.solving || state.activeAnimation || state.moveQueue.length > 0) {
+        setStatus(currentText().statusBusy);
+        return;
+      }
+
+      const totalMoves = Math.min(28, Math.max(12, state.size * 2));
+      setStatus(currentText().statusShuffle(totalMoves));
+
+      for (let i = 0; i < totalMoves; i += 1) {
+        const axis = AXES[Math.floor(Math.random() * AXES.length)];
+        const layer = 1 + Math.floor(Math.random() * Math.min(state.size, 3));
+        const clockwise = Math.random() > 0.5;
+
+        enqueueAxisMove(axis, layer, clockwise, {
+          record: true,
+          duration: 260,
+          silent: true
+        });
+      }
+      closeMobilePanelAfterAction();
+    }
+
+    function clearHistory() {
+      if (state.solving) {
+        setStatus(currentText().waitForSolve);
+        return;
+      }
+
+      state.moveHistory = [];
+      state.undoStack = [];
+      setStatus(currentText().statusHistoryCleared);
+    }
+
+    function resetCube() {
+      rebuildCube(state.size);
+      closeMobilePanelAfterAction();
+    }
+
+    function setLanguage(language) {
+      state.language = language;
+      applyTranslations();
+    }
+
+    function onPointerDown(event) {
+      state.pointerDown = {
+        x: event.clientX,
+        y: event.clientY,
+        button: event.button
+      };
+    }
+
+    function pickSticker(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const intersections = raycaster.intersectObjects(state.cubies, true);
+      return intersections.find((hit) => hit.object.userData.stickerFace);
+    }
+
+    function onPointerUp(event) {
+      if (!state.pointerDown || state.solving) return;
+
+      const dx = event.clientX - state.pointerDown.x;
+      const dy = event.clientY - state.pointerDown.y;
+      const isClick = Math.hypot(dx, dy) < 5;
+      const picked = isClick ? pickSticker(event) : null;
+
+      if (picked) {
+        const face = picked.object.userData.stickerFace;
+        const axis = faceToAxis(face);
+        const displayLayer = absoluteLayerFromFace(face, 1);
+        const clockwise = !(event.shiftKey || state.pointerDown.button === 2 || event.button === 2);
+
+        setSelectedAxis(axis);
+        setSelectedLayer(displayLayer);
+        enqueueMove(face, 1, clockwise, {
+          axis,
+          displayLayer
+        });
+      }
+
+      state.pointerDown = null;
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      syncMobileUiState();
+    }
+
+    buildButton.addEventListener('click', () => rebuildCube(clampSize(sizeInput.value)));
+    cwButton.addEventListener('click', () => rotateFromControls(true));
+    ccwButton.addEventListener('click', () => rotateFromControls(false));
+    shuffleButton.addEventListener('click', quickShuffle);
+    solveButton.addEventListener('click', runSolve);
+    resetCubeButton.addEventListener('click', resetCube);
+    resetViewButton.addEventListener('click', resetCamera);
+    clearHistoryButton.addEventListener('click', clearHistory);
+    panelToggleButton.addEventListener('click', () => setMobilePanelOpen(!state.mobilePanelOpen));
+    mobilePanelBackdrop.addEventListener('click', () => setMobilePanelOpen(false));
+    sizeInput.addEventListener('input', updateLayerLimit);
+    layerSlider.addEventListener('input', updateLayerDisplay);
+    langArButton.addEventListener('click', () => setLanguage('ar'));
+    langEnButton.addEventListener('click', () => setLanguage('en'));
+    axisButtons.forEach((button) => {
+      button.addEventListener('click', () => setSelectedAxis(button.dataset.axis));
+    });
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+    window.addEventListener('resize', onResize);
+
+    setSelectedAxis(state.selectedAxis);
+    updateLayerLimit();
+    applyTranslations();
+    syncMobileUiState();
+    rebuildCube(state.size);
+
+    function render() {
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(render);
+    }
+
+    render();
+  </script>
+</body>
+</html>
